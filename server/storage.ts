@@ -46,6 +46,7 @@ export interface IStorage {
   getDocument(id: string): Promise<Document | undefined>;
   getDocumentsByClient(phoneNumber: string): Promise<Document[]>;
   getAllDocuments(): Promise<Document[]>;
+  searchDocuments(filters: { clientId?: string; category?: string; financialYear?: string; searchTerm?: string }): Promise<Document[]>;
   createDocument(doc: InsertDocument): Promise<Document>;
   createDocumentFromStream(doc: Omit<InsertDocument, 'filePath' | 'contentType'>, fileStream: Readable, contentType: string): Promise<Document>;
   getDocumentStream(filePath: string): Promise<Readable | null>;

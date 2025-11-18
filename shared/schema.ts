@@ -205,6 +205,26 @@ export type AdminRegisterClient = z.infer<typeof adminRegisterClientSchema>;
 export type UpdateClient = z.infer<typeof updateClientSchema>;
 export type DocumentSearch = z.infer<typeof documentSearchSchema>;
 
+export const userSchema = z.object({
+  _id: z.string(),
+  phoneNumber: z.string(),
+  password: z.string().optional(),
+  role: z.enum(['admin', 'client']),
+  name: z.string(),
+  email: z.string().email().optional(),
+  otp: z.string().optional(),
+  otpExpiry: z.date().optional(),
+});
+
+export const insertUserSchema = userSchema.omit({ 
+  _id: true, 
+  otp: true, 
+  otpExpiry: true 
+});
+
+export type User = z.infer<typeof userSchema>;
+export type InsertUser = z.infer<typeof insertUserSchema>;
+
 export const FINANCIAL_YEARS = [
   "2024-25",
   "2023-24",
