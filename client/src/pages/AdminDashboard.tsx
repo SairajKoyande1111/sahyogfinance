@@ -16,6 +16,7 @@ import AllClients from "@/components/AllClients";
 import BulkUploadForm from "@/components/BulkUploadForm";
 import ClientDocumentList from "@/components/ClientDocumentList";
 import PdfPreviewModal from "@/components/PdfPreviewModal";
+import RegisterClientForm from "@/components/RegisterClientForm";
 import { useToast } from "@/hooks/use-toast";
 import adminBackground from "@assets/stock_images/professional_finance_dee7ec85.jpg";
 import {
@@ -61,8 +62,6 @@ export default function AdminDashboard({ user, onLogout }: AdminDashboardProps) 
   const [previewDocumentId, setPreviewDocumentId] = useState<string | null>(null);
   const [previewFileName, setPreviewFileName] = useState<string | undefined>(undefined);
   const [registerDialogOpen, setRegisterDialogOpen] = useState(false);
-  const [newClientPhone, setNewClientPhone] = useState("");
-  const [newClientName, setNewClientName] = useState("");
   const { toast } = useToast();
 
   useEffect(() => {
@@ -93,9 +92,9 @@ export default function AdminDashboard({ user, onLogout }: AdminDashboardProps) 
     doc.clientPhoneNumber.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const handleUpload = async (phoneNumber: string, file: File) => {
+  const handleUpload = async (phoneNumber: string, file: File, category: string, financialYear: string, description?: string) => {
     try {
-      await uploadDocument(phoneNumber, file);
+      await uploadDocument(phoneNumber, file, category, financialYear, description);
       toast({
         title: "Success",
         description: "Document uploaded successfully",
@@ -158,27 +157,28 @@ export default function AdminDashboard({ user, onLogout }: AdminDashboardProps) 
     }
   };
 
-  const handleRegisterClient = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    if (!newClientPhone) {
-      toast({
-        title: "Phone number required",
-        description: "Please enter a phone number",
-        variant: "destructive",
-      });
-      return;
-    }
-
+  const handleRegisterClient = async (data: {
+    phoneNumber: string;
+    name?: string;
+    email?: string;
+    businessName?: string;
+    gstNumber?: string;
+    panNumber?: string;
+    aadhaarNumber?: string;
+    address?: {
+      street?: string;
+      city?: string;
+      state?: string;
+      pincode?: string;
+    };
+  }) => {
     try {
-      await registerClient(newClientPhone, newClientName || undefined);
+      await registerClient(data);
       toast({
         title: "Success",
         description: "Client registered successfully. They can now login using OTP.",
       });
       setRegisterDialogOpen(false);
-      setNewClientPhone("");
-      setNewClientName("");
       await loadData();
     } catch (error) {
       toast({
@@ -408,46 +408,17 @@ export default function AdminDashboard({ user, onLogout }: AdminDashboardProps) 
                           Register Client
                         </Button>
                       </DialogTrigger>
-                      <DialogContent>
+                      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                         <DialogHeader>
                           <DialogTitle>Register New Client</DialogTitle>
                           <DialogDescription>
-                            Add a new client account. They will be able to login using OTP via WhatsApp.
+                            Add a new client with complete details for tax and finance management. They will be able to login using OTP via WhatsApp.
                           </DialogDescription>
                         </DialogHeader>
-                        <form onSubmit={handleRegisterClient}>
-                          <div className="space-y-4 py-4">
-                            <div className="space-y-2">
-                              <Label htmlFor="new-client-phone">Phone Number *</Label>
-                              <Input
-                                id="new-client-phone"
-                                type="tel"
-                                placeholder="+1 (555) 000-0000"
-                                value={newClientPhone}
-                                onChange={(e) => setNewClientPhone(e.target.value)}
-                                className="font-mono"
-                                data-testid="input-new-client-phone"
-                                required
-                              />
-                            </div>
-                            <div className="space-y-2">
-                              <Label htmlFor="new-client-name">Name (Optional)</Label>
-                              <Input
-                                id="new-client-name"
-                                type="text"
-                                placeholder="John Doe"
-                                value={newClientName}
-                                onChange={(e) => setNewClientName(e.target.value)}
-                                data-testid="input-new-client-name"
-                              />
-                            </div>
-                          </div>
-                          <DialogFooter>
-                            <Button type="submit" data-testid="button-submit-register-client">
-                              Register Client
-                            </Button>
-                          </DialogFooter>
-                        </form>
+                        <RegisterClientForm
+                          onRegister={handleRegisterClient}
+                          onCancel={() => setRegisterDialogOpen(false)}
+                        />
                       </DialogContent>
                     </Dialog>
                   </div>

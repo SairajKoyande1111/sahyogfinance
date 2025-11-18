@@ -80,10 +80,21 @@ export async function register(phoneNumber: string, password: string, name?: str
   return data.user;
 }
 
-export async function uploadDocument(clientPhoneNumber: string, file: File): Promise<Document> {
+export async function uploadDocument(
+  clientPhoneNumber: string,
+  file: File,
+  category: string,
+  financialYear: string,
+  description?: string
+): Promise<Document> {
   const formData = new FormData();
   formData.append("file", file);
   formData.append("clientPhoneNumber", clientPhoneNumber);
+  formData.append("category", category);
+  formData.append("financialYear", financialYear);
+  if (description) {
+    formData.append("description", description);
+  }
 
   const response = await fetch(`${API_BASE}/documents/upload`, {
     method: "POST",
@@ -110,13 +121,21 @@ export interface BatchUploadResult {
 
 export async function uploadMultipleDocuments(
   clientPhoneNumber: string,
-  files: File[]
+  files: File[],
+  category: string,
+  financialYear: string,
+  description?: string
 ): Promise<BatchUploadResult> {
   const formData = new FormData();
   files.forEach(file => {
     formData.append("files", file);
   });
   formData.append("clientPhoneNumber", clientPhoneNumber);
+  formData.append("category", category);
+  formData.append("financialYear", financialYear);
+  if (description) {
+    formData.append("description", description);
+  }
 
   const response = await fetch(`${API_BASE}/documents/batch-upload`, {
     method: "POST",
@@ -221,12 +240,28 @@ export async function getAllClients(): Promise<ClientWithCount[]> {
   return data.clients;
 }
 
-export async function registerClient(phoneNumber: string, name?: string): Promise<User> {
+export interface RegisterClientData {
+  phoneNumber: string;
+  name?: string;
+  email?: string;
+  businessName?: string;
+  gstNumber?: string;
+  panNumber?: string;
+  aadhaarNumber?: string;
+  address?: {
+    street?: string;
+    city?: string;
+    state?: string;
+    pincode?: string;
+  };
+}
+
+export async function registerClient(data: RegisterClientData): Promise<User> {
   const response = await fetch(`${API_BASE}/admin/register-client`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "include",
-    body: JSON.stringify({ phoneNumber, name }),
+    body: JSON.stringify(data),
   });
 
   if (!response.ok) {
@@ -234,6 +269,6 @@ export async function registerClient(phoneNumber: string, name?: string): Promis
     throw new Error(error.error || "Failed to register client");
   }
 
-  const data = await response.json();
-  return data.client;
+  const result = await response.json();
+  return result.client;
 }

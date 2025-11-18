@@ -5,9 +5,28 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { uploadMultipleDocuments } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { isValidPhoneNumber } from "libphonenumber-js";
+
+const CATEGORIES = [
+  { value: "ITR", label: "ITR (Income Tax Return)" },
+  { value: "GST", label: "GST Returns" },
+  { value: "TAX_DOCUMENTS", label: "Tax Documents" },
+  { value: "PAN_CARD", label: "PAN Card" },
+  { value: "AADHAAR_CARD", label: "Aadhaar Card" },
+  { value: "FINANCIAL_STATEMENTS", label: "Financial Statements" },
+  { value: "INVOICES", label: "Invoices" },
+  { value: "BANK_STATEMENTS", label: "Bank Statements" },
+  { value: "OTHER", label: "Other" },
+];
+
+const FINANCIAL_YEARS = [
+  "2024-25", "2023-24", "2022-23", "2021-22", "2020-21",
+  "2019-20", "2018-19", "2017-18"
+];
 
 interface BulkUploadFormProps {
   onComplete?: () => void;
@@ -16,6 +35,9 @@ interface BulkUploadFormProps {
 
 export default function BulkUploadForm({ onComplete, phoneNumber }: BulkUploadFormProps) {
   const [files, setFiles] = useState<File[]>([]);
+  const [category, setCategory] = useState<string>("");
+  const [financialYear, setFinancialYear] = useState<string>("2024-25");
+  const [description, setDescription] = useState<string>("");
   const [isUploading, setIsUploading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<{
@@ -171,11 +193,29 @@ export default function BulkUploadForm({ onComplete, phoneNumber }: BulkUploadFo
       return;
     }
 
+    if (!category) {
+      toast({
+        title: "Category required",
+        description: "Please select a document category",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!financialYear) {
+      toast({
+        title: "Financial year required",
+        description: "Please select a financial year",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setIsUploading(true);
     setUploadProgress({ status: 'uploading', successCount: 0, errorCount: 0 });
 
     try {
-      const result = await uploadMultipleDocuments(phoneNumber, files);
+      const result = await uploadMultipleDocuments(phoneNumber, files, category, financialYear, description || undefined);
       
       setUploadProgress({
         status: result.errorCount > 0 ? 'error' : 'success',
@@ -194,6 +234,9 @@ export default function BulkUploadForm({ onComplete, phoneNumber }: BulkUploadFo
       // Clear form on success
       if (result.errorCount === 0) {
         setFiles([]);
+        setCategory("");
+        setFinancialYear("2024-25");
+        setDescription("");
       }
 
       if (onComplete) {
@@ -226,6 +269,56 @@ export default function BulkUploadForm({ onComplete, phoneNumber }: BulkUploadFo
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="bulk-category" data-testid="label-bulk-category">
+            Document Category *
+          </Label>
+          <Select value={category} onValueChange={setCategory} required>
+            <SelectTrigger data-testid="select-bulk-category">
+              <SelectValue placeholder="Select category" />
+            </SelectTrigger>
+            <SelectContent>
+              {CATEGORIES.map((cat) => (
+                <SelectItem key={cat.value} value={cat.value}>
+                  {cat.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="bulk-financial-year" data-testid="label-bulk-financial-year">
+            Financial Year *
+          </Label>
+          <Select value={financialYear} onValueChange={setFinancialYear} required>
+            <SelectTrigger data-testid="select-bulk-financial-year">
+              <SelectValue placeholder="Select financial year" />
+            </SelectTrigger>
+            <SelectContent>
+              {FINANCIAL_YEARS.map((year) => (
+                <SelectItem key={year} value={year}>
+                  {year}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="bulk-description" data-testid="label-bulk-description">
+            Description (Optional)
+          </Label>
+          <Textarea
+            id="bulk-description"
+            placeholder="Add notes or description for these documents..."
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            data-testid="input-bulk-description"
+            rows={2}
+          />
+        </div>
+
         <div
           onDrop={handleDrop}
           onDragOver={handleDragOver}
@@ -332,7 +425,7 @@ export default function BulkUploadForm({ onComplete, phoneNumber }: BulkUploadFo
 
         <Button
           onClick={handleUpload}
-          disabled={isUploading || files.length === 0 || !phoneNumber.trim()}
+          disabled={isUploading || files.length === 0 || !phoneNumber.trim() || !category || !financialYear}
           className="w-full"
           size="lg"
           data-testid="button-bulk-upload"
