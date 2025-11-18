@@ -165,16 +165,50 @@ class MemStorage implements IStorage {
       .sort((a, b) => new Date(b.uploadDate).getTime() - new Date(a.uploadDate).getTime());
   }
 
+  async searchDocuments(filters: { clientId?: string; category?: string; financialYear?: string; searchTerm?: string }): Promise<Document[]> {
+    let results = Array.from(this.documents.values());
+    
+    if (filters.clientId) {
+      results = results.filter(d => d.clientId === filters.clientId);
+    }
+    
+    if (filters.category) {
+      results = results.filter(d => d.category === filters.category);
+    }
+    
+    if (filters.financialYear) {
+      results = results.filter(d => d.financialYear === filters.financialYear);
+    }
+    
+    if (filters.searchTerm) {
+      const term = filters.searchTerm.toLowerCase();
+      results = results.filter(d => 
+        d.fileName.toLowerCase().includes(term) ||
+        d.clientName.toLowerCase().includes(term) ||
+        (d.description && d.description.toLowerCase().includes(term))
+      );
+    }
+    
+    return results.sort((a, b) => new Date(b.uploadDate).getTime() - new Date(a.uploadDate).getTime());
+  }
+
   async createDocument(insertDoc: InsertDocument): Promise<Document> {
     const doc: Document = {
       _id: String(this.docIdCounter++),
       fileName: insertDoc.fileName,
+      clientId: insertDoc.clientId,
       clientPhoneNumber: insertDoc.clientPhoneNumber,
+      clientName: insertDoc.clientName,
+      category: insertDoc.category,
+      financialYear: insertDoc.financialYear,
       uploadDate: new Date().toISOString(),
       fileSize: insertDoc.fileSize,
       filePath: insertDoc.filePath,
       contentType: insertDoc.contentType || "application/pdf",
       uploadedBy: insertDoc.uploadedBy,
+      uploadedByName: insertDoc.uploadedByName,
+      description: insertDoc.description,
+      tags: insertDoc.tags,
     };
     this.documents.set(doc._id, doc);
     return doc;
@@ -467,12 +501,19 @@ class MongoStorage implements IStorage {
     return {
       _id: doc._id.toString(),
       fileName: doc.fileName,
+      clientId: doc.clientId,
       clientPhoneNumber: doc.clientPhoneNumber,
+      clientName: doc.clientName,
+      category: doc.category,
+      financialYear: doc.financialYear,
       uploadDate: doc.uploadDate,
       fileSize: doc.fileSize,
       filePath: doc.filePath,
       contentType: doc.contentType || "application/pdf",
       uploadedBy: doc.uploadedBy,
+      uploadedByName: doc.uploadedByName,
+      description: doc.description,
+      tags: doc.tags,
     };
   }
 
@@ -488,12 +529,19 @@ class MongoStorage implements IStorage {
     return docs.map(doc => ({
       _id: doc._id.toString(),
       fileName: doc.fileName,
+      clientId: doc.clientId,
       clientPhoneNumber: doc.clientPhoneNumber,
+      clientName: doc.clientName,
+      category: doc.category,
+      financialYear: doc.financialYear,
       uploadDate: doc.uploadDate,
       fileSize: doc.fileSize,
       filePath: doc.filePath,
       contentType: doc.contentType || "application/pdf",
       uploadedBy: doc.uploadedBy,
+      uploadedByName: doc.uploadedByName,
+      description: doc.description,
+      tags: doc.tags,
     }));
   }
 
@@ -509,12 +557,69 @@ class MongoStorage implements IStorage {
     return docs.map(doc => ({
       _id: doc._id.toString(),
       fileName: doc.fileName,
+      clientId: doc.clientId,
       clientPhoneNumber: doc.clientPhoneNumber,
+      clientName: doc.clientName,
+      category: doc.category,
+      financialYear: doc.financialYear,
       uploadDate: doc.uploadDate,
       fileSize: doc.fileSize,
       filePath: doc.filePath,
       contentType: doc.contentType || "application/pdf",
       uploadedBy: doc.uploadedBy,
+      uploadedByName: doc.uploadedByName,
+      description: doc.description,
+      tags: doc.tags,
+    }));
+  }
+
+  async searchDocuments(filters: { clientId?: string; category?: string; financialYear?: string; searchTerm?: string }): Promise<Document[]> {
+    const db = await getDatabase();
+    if (!db) throw new Error("Database not available");
+    
+    const query: any = {};
+    
+    if (filters.clientId) {
+      query.clientId = filters.clientId;
+    }
+    
+    if (filters.category) {
+      query.category = filters.category;
+    }
+    
+    if (filters.financialYear) {
+      query.financialYear = filters.financialYear;
+    }
+    
+    if (filters.searchTerm) {
+      query.$or = [
+        { fileName: { $regex: filters.searchTerm, $options: 'i' } },
+        { clientName: { $regex: filters.searchTerm, $options: 'i' } },
+        { description: { $regex: filters.searchTerm, $options: 'i' } }
+      ];
+    }
+    
+    const docs = await db.collection('documents')
+      .find(query)
+      .sort({ uploadDate: -1 })
+      .toArray();
+    
+    return docs.map(doc => ({
+      _id: doc._id.toString(),
+      fileName: doc.fileName,
+      clientId: doc.clientId,
+      clientPhoneNumber: doc.clientPhoneNumber,
+      clientName: doc.clientName,
+      category: doc.category,
+      financialYear: doc.financialYear,
+      uploadDate: doc.uploadDate,
+      fileSize: doc.fileSize,
+      filePath: doc.filePath,
+      contentType: doc.contentType || "application/pdf",
+      uploadedBy: doc.uploadedBy,
+      uploadedByName: doc.uploadedByName,
+      description: doc.description,
+      tags: doc.tags,
     }));
   }
 
@@ -522,25 +627,40 @@ class MongoStorage implements IStorage {
     const db = await getDatabase();
     if (!db) throw new Error("Database not available");
     
+    const uploadDate = new Date().toISOString();
     const result = await db.collection('documents').insertOne({
       fileName: insertDoc.fileName,
+      clientId: insertDoc.clientId,
       clientPhoneNumber: insertDoc.clientPhoneNumber,
-      uploadDate: new Date().toISOString(),
+      clientName: insertDoc.clientName,
+      category: insertDoc.category,
+      financialYear: insertDoc.financialYear,
+      uploadDate,
       fileSize: insertDoc.fileSize,
       filePath: insertDoc.filePath,
       contentType: insertDoc.contentType || "application/pdf",
       uploadedBy: insertDoc.uploadedBy,
+      uploadedByName: insertDoc.uploadedByName,
+      description: insertDoc.description,
+      tags: insertDoc.tags,
     });
 
     return {
       _id: result.insertedId.toString(),
       fileName: insertDoc.fileName,
+      clientId: insertDoc.clientId,
       clientPhoneNumber: insertDoc.clientPhoneNumber,
-      uploadDate: new Date().toISOString(),
+      clientName: insertDoc.clientName,
+      category: insertDoc.category,
+      financialYear: insertDoc.financialYear,
+      uploadDate,
       fileSize: insertDoc.fileSize,
       filePath: insertDoc.filePath,
       contentType: insertDoc.contentType || "application/pdf",
       uploadedBy: insertDoc.uploadedBy,
+      uploadedByName: insertDoc.uploadedByName,
+      description: insertDoc.description,
+      tags: insertDoc.tags,
     };
   }
 
@@ -571,25 +691,40 @@ class MongoStorage implements IStorage {
         })
         .on('finish', async () => {
           try {
+            const uploadDate = new Date().toISOString();
             const result = await db.collection('documents').insertOne({
               fileName: doc.fileName,
+              clientId: doc.clientId,
               clientPhoneNumber: doc.clientPhoneNumber,
-              uploadDate: new Date().toISOString(),
+              clientName: doc.clientName,
+              category: doc.category,
+              financialYear: doc.financialYear,
+              uploadDate,
               fileSize: doc.fileSize,
               filePath: relativePath,
               contentType,
               uploadedBy: doc.uploadedBy,
+              uploadedByName: doc.uploadedByName,
+              description: doc.description,
+              tags: doc.tags,
             });
 
             resolve({
               _id: result.insertedId.toString(),
               fileName: doc.fileName,
+              clientId: doc.clientId,
               clientPhoneNumber: doc.clientPhoneNumber,
-              uploadDate: new Date().toISOString(),
+              clientName: doc.clientName,
+              category: doc.category,
+              financialYear: doc.financialYear,
+              uploadDate,
               fileSize: doc.fileSize,
               filePath: relativePath,
               contentType,
               uploadedBy: doc.uploadedBy,
+              uploadedByName: doc.uploadedByName,
+              description: doc.description,
+              tags: doc.tags,
             });
           } catch (error) {
             try {

@@ -199,11 +199,17 @@ export const documentSearchSchema = z.object({
   searchTerm: z.string().optional(),
 });
 
+export const resetUserPasswordSchema = z.object({
+  phoneNumber: phoneNumberSchema,
+  newPassword: strongPasswordSchema,
+});
+
 export type SendOtpInput = z.infer<typeof sendOtpSchema>;
 export type VerifyOtpInput = z.infer<typeof verifyOtpSchema>;
 export type AdminRegisterClient = z.infer<typeof adminRegisterClientSchema>;
 export type UpdateClient = z.infer<typeof updateClientSchema>;
 export type DocumentSearch = z.infer<typeof documentSearchSchema>;
+export type ResetUserPassword = z.infer<typeof resetUserPasswordSchema>;
 
 export const userSchema = z.object({
   _id: z.string(),

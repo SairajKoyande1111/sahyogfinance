@@ -7,7 +7,7 @@ import fs from "fs/promises";
 import { z } from "zod";
 import { sessionMiddleware } from "./session";
 import { requireAuth, requireAdmin } from "./middleware/auth";
-import { loginSchema, updateAdminProfileSchema, uploadDocumentSchema, phoneNumberSchema, resetUserPasswordSchema, sendOtpSchema, verifyOtpSchema, adminRegisterClientSchema } from "@shared/schema";
+import { loginSchema, updateAdminProfileSchema, uploadDocumentSchema, phoneNumberSchema, sendOtpSchema, verifyOtpSchema, adminRegisterClientSchema, resetUserPasswordSchema } from "@shared/schema";
 import { sendWhatsAppOTP, generateOTP, getOTPExpiry, isOTPValid } from "./whatsapp-service";
 
 // Configure multer for file uploads
@@ -407,7 +407,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const { clientPhoneNumber } = validation.data;
+      const { clientPhoneNumber, category, financialYear, description } = validation.data;
+
+      // Get client details
+      const client = await storage.getUserByPhoneNumber(clientPhoneNumber);
+      if (!client || client.role !== 'client') {
+        await fs.unlink(req.file.path);
+        return res.status(404).json({ error: "Client not found" });
+      }
+
+      // Get admin details
+      const admin = await storage.getUser(req.session.userId!);
+      if (!admin) {
+        await fs.unlink(req.file.path);
+        return res.status(404).json({ error: "Admin not found" });
+      }
 
       // Create a read stream from the uploaded file
       fileHandle = await fs.open(req.file.path, 'r');
@@ -416,9 +430,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Upload to filesystem storage
       const document = await storage.createDocumentFromStream({
         fileName: req.file.originalname,
+        clientId: client._id,
         clientPhoneNumber,
+        clientName: client.name || '',
+        category,
+        financialYear,
         fileSize: req.file.size,
         uploadedBy: req.session.userId!,
+        uploadedByName: admin.name || '',
+        description,
       }, readStream, req.file.mimetype);
 
       res.json({ document });
@@ -465,7 +485,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const { clientPhoneNumber } = validation.data;
+      const { clientPhoneNumber, category, financialYear, description } = validation.data;
+
+      // Get client details
+      const client = await storage.getUserByPhoneNumber(clientPhoneNumber);
+      if (!client || client.role !== 'client') {
+        for (const file of req.files) {
+          try {
+            await fs.unlink(file.path);
+          } catch {}
+        }
+        return res.status(404).json({ error: "Client not found" });
+      }
+
+      // Get admin details
+      const admin = await storage.getUser(req.session.userId!);
+      if (!admin) {
+        for (const file of req.files) {
+          try {
+            await fs.unlink(file.path);
+          } catch {}
+        }
+        return res.status(404).json({ error: "Admin not found" });
+      }
 
       const uploadedDocuments = [];
       const errors = [];
@@ -480,9 +522,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // Upload to filesystem storage
           const document = await storage.createDocumentFromStream({
             fileName: file.originalname,
+            clientId: client._id,
             clientPhoneNumber,
+            clientName: client.name || '',
+            category,
+            financialYear,
             fileSize: file.size,
             uploadedBy: req.session.userId!,
+            uploadedByName: admin.name || '',
+            description,
           }, readStream, file.mimetype);
 
           uploadedDocuments.push(document);
